@@ -23,7 +23,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from server.game_physics import get_daily_challenge, verify_run
 
@@ -80,7 +80,7 @@ class AssetCache:
         self.misses = 0
 
     def _resolve_target(self, url_path: str) -> tuple[Path, str] | None:
-        clean_path = url_path.split("?", 1)[0].split("#", 1)[0]
+        clean_path = unquote(url_path.split("?", 1)[0].split("#", 1)[0])
         if clean_path == "/":
             clean_path = "/index.html"
 
@@ -89,7 +89,7 @@ class AssetCache:
             rel = "constants.json"
             cache_control = "public, max-age=300, stale-while-revalidate=3600"
         else:
-            if ".." in clean_path.split("/"):
+            if ".." in clean_path.replace("\\", "/").split("/"):
                 return None
             base_dir = self.web_dir
             rel = clean_path.lstrip("/")
@@ -341,6 +341,16 @@ class EdgeRequestHandler(BaseHTTPRequestHandler):
 
     def do_HEAD(self) -> None:
         self.do_GET()
+
+    def do_OPTIONS(self) -> None:
+        cfg = self.server.edge_config
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.send_header("Allow", "GET, HEAD, POST, OPTIONS")
+        self.send_header("Cache-Control", "public, max-age=3600")
+        self.send_header("X-Edge-Node", cfg.node_id)
+        self.send_header("X-Edge-Region", cfg.region)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def do_GET(self) -> None:
         t0 = time.perf_counter()

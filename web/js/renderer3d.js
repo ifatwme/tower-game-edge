@@ -153,17 +153,17 @@ export class Renderer3D {
     const cp = Math.cos(this.pitch);
     const sp = Math.sin(this.pitch);
 
-    // Camera-space rotation: yaw around Y, pitch around X
-    const rx = dx * cy - dz * sy;
+    // Orthonormal camera basis (R, U, V): positive depth is farther from camera
+    const cx = dx * cy - dz * sy;
     const rzTmp = dx * sy + dz * cy;
-    const ry = dy * cp - rzTmp * sp;
-    const rz = dy * sp + rzTmp * cp;
+    const cyScreen = dy * cp - rzTmp * sp;
+    const depth = -(rzTmp * cp + dy * sp);
 
     const baseScale = Math.min(this.width, this.height) * 0.056 * this.zoom;
-    const persp = 1.0 / (1.0 + rz * 0.014);
-    const screenX = this.width * 0.5 + rx * baseScale * persp;
-    const screenY = this.height * 0.54 - ry * baseScale * persp;
-    return { x: screenX, y: screenY, depth: rz, scale: baseScale * persp };
+    const persp = 1.0 / Math.max(0.25, 1.0 + depth * 0.014);
+    const screenX = this.width * 0.5 + cx * baseScale * persp;
+    const screenY = this.height * 0.54 - cyScreen * baseScale * persp;
+    return { x: screenX, y: screenY, depth, scale: baseScale * persp };
   }
 
   _drawPoly(pts, fill, stroke = null, lineWidth = 1) {
@@ -331,15 +331,16 @@ export class Renderer3D {
       { idx: [0, 3, 7, 4], nx: -1, ny: 0, nz: 0, shade: 0.85, cool: 5, isSide: true },
     ];
 
-    const camForwardX = Math.sin(this.yaw) * Math.cos(this.pitch);
-    const camForwardY = -Math.sin(this.pitch);
-    const camForwardZ = Math.cos(this.yaw) * Math.cos(this.pitch);
+    const toCam = {
+      x: Math.sin(this.yaw) * Math.cos(this.pitch),
+      y: Math.sin(this.pitch),
+      z: Math.cos(this.yaw) * Math.cos(this.pitch),
+    };
 
     const visibleFaces = [];
     for (const f of faces) {
       const rn = rotateAroundAxis(f.nx, f.ny, f.nz, rotAxis, angle);
-      // Face points toward camera when dot(normal, camToScene) < 0
-      const dot = rn.x * -camForwardX + rn.y * -camForwardY + rn.z * -camForwardZ;
+      const dot = rn.x * toCam.x + rn.y * toCam.y + rn.z * toCam.z;
       if (dot > -0.02 || f.isTop) {
         const avgDepth =
           f.idx.reduce((acc, idx) => acc + projected[idx].depth, 0) / f.idx.length;

@@ -362,9 +362,14 @@ class GameApp {
     const prev = tower.slabs[tower.slabs.length - 1];
     const spec = this.activeFloorSpec;
 
+    const dropX = Number(this.movingSlab.x.toFixed(6));
+    const dropZ = Number(this.movingSlab.z.toFixed(6));
+    this.movingSlab.x = dropX;
+    this.movingSlab.z = dropZ;
+
     this.dropsLog.push({
-      x: Number(this.movingSlab.x.toFixed(6)),
-      z: Number(this.movingSlab.z.toFixed(6)),
+      x: dropX,
+      z: dropZ,
     });
 
     const res = evaluateDrop(prev, this.movingSlab, spec, this.combo);
