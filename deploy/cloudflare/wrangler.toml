@@ -1,0 +1,11 @@
+name = "pastel-skyline-edge"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "../../web"
+binding = "ASSETS"
+
+[vars]
+# Override in production with `wrangler secret put EDGE_HMAC_SECRET`
+EDGE_NODE_ID = "cf-worker"

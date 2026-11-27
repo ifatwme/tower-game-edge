@@ -1,0 +1,14 @@
+services:
+  edge-node:
+    build: .
+    container_name: pastel-skyline-edge
+    ports:
+      - "8787:8787"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8787"
+      EDGE_NODE_ID: "${EDGE_NODE_ID:-local-edge-01}"
+      EDGE_REGION: "${EDGE_REGION:-local-lan}"
+      EDGE_HMAC_SECRET: "${EDGE_HMAC_SECRET:-change-me-in-production}"
+    read_only: true
+    restart: unless-stopped

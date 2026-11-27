@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pastel Skyline — Stateless Edge 3D City Builder</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="3D Pastel Skyline City Canvas"></canvas>
+
+    <!-- Top HUD -->
+    <header class="hud-top">
+      <div class="hud-group">
+        <div class="pill" id="hud-mode-label">City Block</div>
+        <div class="pill">Score <span id="hud-score">0</span></div>
+        <div class="pill" id="hud-floor">T1/3 · 0/8</div>
+        <div class="pill" id="hud-combo">×0</div>
+        <div class="pill badge-standard" id="hud-block-type">Standard Floor</div>
+        <div class="pill pill-muted" id="hud-wind">Wind: Calm</div>
+        <div class="pill focus-meter" title="Hold Shift to slow sliding block">
+          <span>Focus</span>
+          <span class="focus-track"><span class="focus-fill" id="hud-focus-fill"></span></span>
+        </div>
+        <div class="pill pill-muted" id="hud-nudges">Nudges: ●●●</div>
+      </div>
+
+      <div class="hud-group">
+        <button type="button" class="edge-pill-btn" id="edge-pill" aria-expanded="false">
+          <span class="edge-dot"></span>
+          <span id="edge-pill-text">Edge Connecting…</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Edge Telemetry Drawer -->
+    <aside class="edge-drawer hidden" id="edge-drawer">
+      <h3>Stateless Edge Inspector</h3>
+      <div id="edge-inspector-body">Loading edge telemetry…</div>
+    </aside>
+
+    <!-- Bottom Always-Visible Keyboard Bar -->
+    <footer class="hud-bottom" aria-label="Keyboard Controls">
+      <span class="key-hint"><kbd>Space</kbd>/<kbd>Enter</kbd> Drop</span>
+      <span class="key-hint"><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Air Nudge</span>
+      <span class="key-hint"><kbd>Shift</kbd> Focus Slow-Mo</span>
+      <span class="key-hint"><kbd>Q</kbd>/<kbd>E</kbd> Orbit 3D</span>
+      <span class="key-hint"><kbd>P</kbd> Pause</span>
+      <span class="key-hint"><kbd>R</kbd> Restart</span>
+      <button type="button" class="inline-btn" id="btn-help-open">H: Guide</button>
+      <button type="button" class="inline-btn" id="btn-mute">M: Sound</button>
+    </footer>
+
+    <!-- Title Overlay -->
+    <section class="overlay" id="overlay-title">
+      <div class="card">
+        <div class="eyebrow">Stateless · Single-Player · Edge-Verified</div>
+        <h1>Pastel Skyline</h1>
+        <p class="subtitle">
+          Stack 3D architectural floors onto a clean light-gray city plinth. Overhanging slices
+          shear cleanly under gravity; consecutive perfect alignments rebuild floor width.
+        </p>
+
+        <div class="mode-grid" role="group" aria-label="Game Mode">
+          <button type="button" class="mode-btn" data-mode="skyscraper">
+            <strong>1 · Skyscraper</strong>
+            <span>Endless single tower climb</span>
+          </button>
+          <button type="button" class="mode-btn active" data-mode="city_block">
+            <strong>2 · City Block</strong>
+            <span>3 towers (8, 12, 16 floors)</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="daily">
+            <strong>3 · Daily Edge</strong>
+            <span id="daily-subtitle">20 floors · Deterministic seed</span>
+          </button>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="btn-start">
+            Start Building (Space / Enter)
+          </button>
+          <button type="button" class="btn-secondary" id="btn-help-title">
+            Keyboard &amp; Physics Guide (H)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section class="overlay hidden" id="overlay-pause">
+      <div class="card">
+        <div class="eyebrow">Paused</div>
+        <h2>Construction Halted</h2>
+        <p class="subtitle">Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume building.</p>
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="btn-resume">Resume</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- End / Verification Summary Overlay -->
+    <section class="overlay hidden" id="overlay-end">
+      <div class="card">
+        <div class="eyebrow">Run Summary</div>
+        <h2 id="end-title">District Skyline Complete</h2>
+        <div class="stats-grid">
+          <div class="stat-box"><small>Score</small><strong id="end-score">0</strong></div>
+          <div class="stat-box"><small>Floors</small><strong id="end-floors">0</strong></div>
+          <div class="stat-box"><small>Perfects</small><strong id="end-perfects">0</strong></div>
+          <div class="stat-box"><small>Best Combo</small><strong id="end-combo">×0</strong></div>
+        </div>
+        <div class="verify-badge verify-pending" id="verify-badge">Verifying on Edge…</div>
+        <div class="verify-detail" id="verify-detail"></div>
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="btn-restart-end">
+            Build Again (Space / R)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Written Keyboard & Physics Help Modal -->
+    <section class="overlay hidden" id="modal-help" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="card card-wide">
+        <div class="eyebrow">Player Manual</div>
+        <h2 id="help-title">Keyboard Controls &amp; Architectural Physics</h2>
+        <p class="subtitle">
+          Every physical interaction is deterministic and verified statelessly by the Edge Server.
+        </p>
+
+        <table class="help-table">
+          <thead>
+            <tr>
+              <th>Key</th>
+              <th>Action</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><kbd>Space</kbd> / <kbd>Enter</kbd></td>
+              <td>Drop Floor / Start</td>
+              <td>Locks the sliding 3D block onto the tower below (left click also works).</td>
+            </tr>
+            <tr>
+              <td><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd></td>
+              <td>Stabilizer Air-Nudge</td>
+              <td>Shifts the sliding block by 0.22 units (3 charges; +1 every 3× Perfect combo).</td>
+            </tr>
+            <tr>
+              <td><kbd>Shift</kbd></td>
+              <td>Focus Slow-Mo</td>
+              <td>Hold to slow slider speed to 45% while Focus energy lasts; recharges when released.</td>
+            </tr>
+            <tr>
+              <td><kbd>Q</kbd> / <kbd>E</kbd></td>
+              <td>Orbit 3D Camera</td>
+              <td>Rotates the city-block view around the tower in 45° increments.</td>
+            </tr>
+            <tr>
+              <td><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></td>
+              <td>Switch Mode</td>
+              <td>1: Endless Skyscraper · 2: 3-Tower City Block · 3: Daily Edge Challenge.</td>
+            </tr>
+            <tr>
+              <td><kbd>P</kbd> / <kbd>R</kbd> / <kbd>M</kbd> / <kbd>H</kbd></td>
+              <td>Utility</td>
+              <td>P: Pause · R: Restart run · M: Mute procedural synth · H or ?: Toggle this guide · Esc: Close.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Physical Rules &amp; Special City Blocks</h3>
+        <ul class="guide-list">
+          <li>
+            <strong>Planar Slicing &amp; Gravity:</strong> Any overhang past the supporting floor is cleanly
+            sheared off and tumbles away under gravity (24 u/s²) with outward momentum and ground bounce.
+            Remaining width below 0.35 units causes structural collapse.
+          </li>
+          <li>
+            <strong>Perfect Snap &amp; Recovery:</strong> Dropping within ±0.16 units snaps cleanly with no cut.
+            Reaching a 3× Perfect combo expands your slab footprint (+0.24 units, capped at full 4.0 width).
+          </li>
+          <li>
+            <strong>Cantilever Truss:</strong> Steel-braced floors tolerate overhang without slicing as long as
+            the block's center of mass stays directly above the supporting floor below.
+          </li>
+          <li>
+            <strong>Sky Terrace (Every 5th Floor):</strong> Adds rooftop greenery and +150 base points.
+          </li>
+          <li>
+            <strong>Glass Atrium:</strong> Translucent pastel glass floor yielding 2× points at 1.12× slide speed.
+          </li>
+          <li>
+            <strong>Altitude Crosswind (Floor 8+):</strong> Smooth wind drift affects slide velocity; watch the
+            Wind indicator in the top HUD and the drifting wind ribbons.
+          </li>
+          <li>
+            <strong>Stateless Edge Verification:</strong> When your run ends, your compact drop coordinates and
+            seed are re-simulated on the Edge node and sealed with an HMAC-SHA256 signature.
+          </li>
+        </ul>
+
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="btn-help-close">Close Guide (Esc / H)</button>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>

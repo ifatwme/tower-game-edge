@@ -1,0 +1,40 @@
+{
+  "INITIAL_SIZE": 4.0,
+  "FLOOR_HEIGHT": 0.72,
+  "MIN_FOOTPRINT": 0.35,
+  "PERFECT_EPSILON": 0.16,
+  "COMBO_EXPAND_THRESHOLD": 3,
+  "COMBO_EXPAND_AMOUNT": 0.24,
+  "BASE_SLIDE_SPEED": 2.7,
+  "SPEED_PER_FLOOR": 0.09,
+  "MAX_SLIDE_SPEED": 6.4,
+  "SLIDE_BOUND": 5.6,
+  "GRAVITY": 24.0,
+  "DEBRIS_RESTITUTION": 0.25,
+  "FIXED_DT": 0.0166666667,
+  "NUDGE_DISTANCE": 0.22,
+  "NUDGE_MAX_CHARGES": 3,
+  "FOCUS_SLOW_FACTOR": 0.45,
+  "FOCUS_DRAIN_RATE": 0.55,
+  "FOCUS_REGEN_RATE": 0.22,
+  "WIND_START_FLOOR": 8,
+  "MAX_WIND_BIAS": 0.85,
+  "CITY_BLOCK_TOWERS": [8, 12, 16],
+  "THEME": {
+    "background": "#ECEEF0",
+    "plinth": "#E1E4E9",
+    "grid": "#D3D8DF",
+    "ink": "#2F3540",
+    "muted": "#6B7482",
+    "pastels": [
+      "#F3B3B3",
+      "#F5C7A3",
+      "#F6E2A5",
+      "#AEE0C7",
+      "#A5D4EC",
+      "#B4C3EE",
+      "#D1B8EC",
+      "#EEBBD4"
+    ]
+  }
+}
