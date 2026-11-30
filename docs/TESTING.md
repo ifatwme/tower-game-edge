@@ -29,5 +29,7 @@ Playwright starts the edge node and drives the real client in Chromium:
 
 ## CI
 
-`.github/workflows/ci.yml` runs the unit/integration tests, builds the bundle, runs the end-to-end suite
-in headless Chromium, then builds the Docker image and smoke-tests the container.
+`.github/workflows/ci.yml` has three jobs: unit/integration tests and the bundle build on Node 22; the
+end-to-end suite inside the official Playwright container (browsers and system libraries pinned to the
+`@playwright/test` version, nothing installed on the runner); and a Docker image build with a container
+smoke test.

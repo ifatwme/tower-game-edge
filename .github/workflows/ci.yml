@@ -11,10 +11,10 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -23,11 +23,24 @@ jobs:
         run: npm test
       - name: Build browser bundle
         run: npm run build
-      - name: Install Chromium for end-to-end tests
-        run: npx playwright install --with-deps chromium
+
+  e2e:
+    runs-on: ubuntu-24.04
+    # Official Playwright image: browsers and system libraries match the pinned @playwright/test version,
+    # so nothing has to be installed on the runner.
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.0-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci
+      - name: Build browser bundle
+        run: npm run build
       - name: End-to-end tests (headless Chromium)
         run: npm run e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: playwright-report
@@ -37,9 +50,9 @@ jobs:
           retention-days: 7
 
   docker:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build image
         run: docker build -t pastel-skyline:ci .
       - name: Smoke test the container
