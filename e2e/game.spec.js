@@ -58,6 +58,13 @@ test("classic: floors are released onto the tower, simulated on the edge and sco
   }));
   expect(s.score).toBeGreaterThan(0);
   expect(s.rtt).not.toBeNull();
+  // the crane mast grows with the tower and must not be frustum-culled with a stale bounding sphere
+  const mast = await page.evaluate(() => {
+    const sc = window.__game.scene;
+    const bs = sc.mast.boundingSphere;
+    return { top: bs ? bs.center.y + bs.radius : -1, jib: sc.jib.position.y };
+  });
+  expect(mast.top).toBeGreaterThan(mast.jib - 0.6);
   await expect(page.locator("#m-step")).not.toHaveText("–");
   expect(errors).toEqual([]);
 });

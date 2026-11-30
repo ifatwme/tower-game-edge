@@ -415,6 +415,9 @@ export class Scene3D {
       }
       this.mast.count = n;
       this.mast.instanceMatrix.needsUpdate = true;
+      // three.js computes an InstancedMesh's bounding sphere once and culls with it: refresh it after
+      // the mast grows, or the whole mast is culled as soon as the camera rises with the tower
+      this.mast.computeBoundingSphere();
     }
     this.jib.position.set(MAST.x, n2(jibY), MAST.z);
     this.jib.rotation.y = Math.atan2(pivot[0] - MAST.x, pivot[2] - MAST.z);
