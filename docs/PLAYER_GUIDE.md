@@ -1,52 +1,67 @@
-# Player Guide — Pastel Skyline
+# Player guide
 
-Welcome to **Pastel Skyline**, a precision 3D city-block stacking game set on a calm neutral light-gray architectural plaza.
+## Getting started
 
----
+Pick a public name (3–16 letters, digits, spaces, `.`, `-` or `_`). It is shown on the leaderboards and
+remembered by your browser; if you clear its cookies you will need a new name. **Forget me** on the
+title screen deletes your name and all your records.
 
-## 1. Objective & Game Modes
+## Modes
 
-Press **`1`**, **`2`**, or **`3`** (or click a mode card on the title screen) to choose your architectural assignment:
+- **Classic**: build as high as you can. You have three blocks to lose; a collapse ends the run at once.
+- **Daily skyline**: 25 floors with the same swings and wind for everyone that day (UTC).
 
-1. **Skyscraper (`1`)** — Endless single-tower climb. Build as high as your precision allows.
-2. **City Block (`2`, Default)** — Construct a 3-tower pastel neighborhood (`8`, `12`, then `16` floors) across a landscaped city plaza. Each completed tower awards `+300` bonus points.
-3. **Daily Edge (`3`)** — A 20-floor tower using today's UTC deterministic seed, named district, and crosswind profile (`+500` completion bonus).
+## Building
 
----
+1. A floor swings under the crane. Press <kbd>Space</kbd>, click or tap to release it.
+2. It keeps the crane's velocity and flies in an arc. Releasing as it passes over the tower lands it past
+   the centre; release a little early.
+3. It lands, may slide a little, and settles. Within 6 cm of the floor below is **Perfect**; perfects in
+   a row build a combo.
+4. The **stability** meter shows how close the tower's centre of mass is to the edge of its support.
+   When a lean builds up, land the next floors slightly to the other side to bring it back.
 
-## 2. Complete Keyboard Controls
+## Getting harder
 
-Every game action is 100% playable from your keyboard (mouse click also drops slabs):
+- The rope gets shorter: the swing becomes faster.
+- The swing gets wider.
+- From floor 6, wind pushes the hanging and the falling floor (the wind indicator shows direction and
+  strength).
+- From floor 8, the trolley also travels slowly along the jib: wait for the moment both line up.
 
-| Key | Action | Notes |
-|---|---|---|
-| `Space` or `Enter` | Start / Drop Floor | Locks the sliding block onto the tower below (or starts/restarts from menus). |
-| `A` / `D` or `←` / `→` | Stabilizer Air-Nudge | Shifts the moving block `0.22` units along its slide rail. Starts with 3 charges (`●●●`). Earn `+1` charge (up to 3) every `3×` Perfect combo. |
-| `Shift` (hold) | Focus Slow-Mo | Slows slider speed to `45%` while Focus bar energy lasts; recharges automatically when released. |
-| `Q` / `E` | Orbit 3D Camera | Rotates the camera `45°` left or right around the plaza to inspect alignment from any angle. |
-| `1` / `2` / `3` | Switch Mode | Switches between Skyscraper, City Block, and Daily Edge. |
-| `P` | Pause / Resume | Halts simulation cleanly. |
-| `R` | Restart Run | Immediately starts a fresh run in the active mode. |
-| `H` or `?` | Help Guide | Opens the built-in written Keyboard & Physics Manual. |
-| `M` | Toggle Audio | Mutes/unmutes the procedural Web Audio marimba synth. |
-| `Esc` | Back / Close | Closes the Help Guide or Edge Inspector, or pauses gameplay. |
+## Materials
 
----
+| Floor | Effect |
+|---|---|
+| Standard | — |
+| Glass atrium | light; 1.5× points |
+| Concrete core | heavy: pulls the centre of mass further when off-centre |
+| Roof garden (every 10th) | +100 points |
 
-## 3. Reading the HUD & Alignment Guides
+## Scoring
 
-- **Top-Left Pills:** Show active Mode, Score, Tower/Floor progress, current Perfect Combo (`×N`, turns mint green at `×3+`), active **Floor Type**, **Wind** speed & direction, **Focus** energy bar, and remaining **Nudges** (`●●●`).
-- **Blue Projection Shadow:** Directly on top of the previous slab, a translucent sky-blue footprint shows the exact overlap region that will survive if you drop right now.
-- **Top-Right Edge Pill:** Displays your active Edge Node, live RTT in milliseconds, and cache status (`HIT`/`MISS`). Click it to inspect full server telemetry and the latest HMAC-SHA256 verification seal.
+Each placed floor scores 20–100 points by precision, plus 25 per combo step (up to 8), plus 5 per five
+floors of height. With **Edge assist** (landing prediction) runs score half and are not ranked.
 
----
+## Controls
 
-## 4. Physical Rules & Strategy Tips
+| Key | Action |
+|---|---|
+| <kbd>Space</kbd> / <kbd>Enter</kbd>, click, tap | release / start |
+| <kbd>Q</kbd> <kbd>E</kbd>, drag | orbit the camera |
+| mouse wheel | zoom |
+| <kbd>1</kbd> <kbd>2</kbd> | Classic / Daily on the title screen |
+| <kbd>N</kbd> | cycle simulated network distance |
+| <kbd>L</kbd> | lag compensation on/off |
+| <kbd>M</kbd> | sound on/off |
+| <kbd>H</kbd> | help |
 
-- **Planar Slicing:** Any portion overhanging the supporting slab is cleanly sliced off and tumbles away under gravity. If the remaining footprint drops below `0.35` units, the floor fails structurally and the run ends.
-- **Perfect Snap (`±0.16`):** Dropping within `±0.16` units of center snaps seamlessly with zero width loss and builds your combo (`+50 × combo` bonus points).
-- **Combo Width Recovery:** Reaching `3×` consecutive Perfect drops expands a narrowed slab by `+0.24` units (up to full `4.0` width). Use **Focus (`Shift`)** + **Air-Nudge (`A`/`D`)** to recover narrow towers!
-- **Cantilever Truss:** Steel-braced floors can overhang *without being sliced* as long as the block's center sits inside the supporting slab below.
-- **Sky Terrace (every 5th floor):** Rooftop greenery and `+150` base points.
-- **Glass Atrium:** Translucent glass floor with `2×` score multiplier and slightly faster slide (`1.12×`).
-- **Altitude Wind (Floor 8+):** Crosswind pushes the moving slab smoothly toward one end of the rail—watch the animated sky ribbons and HUD Wind arrow.
+## The edge panel
+
+The panel at the top right shows the edge node you play on and what it measures right now: round trip,
+time from your release to the edge's confirmation (with the rewind it applied), physics step time and
+the stream you receive. **Node live** opens node-wide numbers.
+
+Try the network buttons: **+80 ms** and **+240 ms** add simulated distance. With lag compensation on,
+the game still feels right; switch it off and your releases land late, which is exactly what a distant
+server does to a timing game.

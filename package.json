@@ -1,0 +1,28 @@
+{
+  "name": "pastel-skyline",
+  "version": "2.0.0",
+  "description": "3D tower-stacking game with real rigid-body physics simulated authoritatively on an edge node.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node scripts/build.mjs && node --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"tests/*.test.js\"",
+    "e2e": "playwright test",
+    "check": "npm run build && npm test"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.0",
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}

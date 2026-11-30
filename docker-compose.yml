@@ -1,14 +1,24 @@
+# Local run:  docker compose up --build   then open http://127.0.0.1:8787
 services:
   edge-node:
     build: .
-    container_name: pastel-skyline-edge
+    image: pastel-skyline:latest
     ports:
-      - "8787:8787"
+      - "127.0.0.1:8787:8787"
     environment:
-      HOST: "0.0.0.0"
-      PORT: "8787"
-      EDGE_NODE_ID: "${EDGE_NODE_ID:-local-edge-01}"
-      EDGE_REGION: "${EDGE_REGION:-local-lan}"
-      EDGE_HMAC_SECRET: "${EDGE_HMAC_SECRET:-change-me-in-production}"
+      EDGE_NODE_ID: ${EDGE_NODE_ID:-edge-node-01}
+      EDGE_REGION: ${EDGE_REGION:-local}
+      # behind a reverse proxy that sets X-Real-IP / X-Forwarded-Proto, set both to 1
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    volumes:
+      - skyline-data:/data
     read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    init: true
     restart: unless-stopped
+
+volumes:
+  skyline-data: {}

@@ -1,29 +1,12 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Build output
-dist/
-
-# Environment & Secrets
+node_modules/
+web/dist/
+test-results/
+playwright-report/
+.scratch/
+coverage/
 .env
 .env.*
 !.env.example
-*.key
-*.pem
-
-# OS & Editors
+data/
+*.log
 .DS_Store
-Thumbs.db
-*.swp
-*.swo
-.vscode/
-.idea/
-
-# Cloudflare Wrangler
-.wrangler/

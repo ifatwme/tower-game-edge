@@ -1,42 +1,33 @@
-# Testing & Quality Assurance Guide
-
-**Pastel Skyline** uses Python's built-in `unittest` framework so the entire verification suite runs with zero external test dependencies locally and in GitHub Actions CI.
-
----
-
-## Running Tests
-
-Run the full suite:
+# Testing
 
 ```bash
-make test
-# or:
-python3 -m unittest discover -s tests -v
+npm test        # node:test, ~10 s
+npm run e2e     # Playwright, headless Chromium with SwiftShader WebGL
 ```
 
-Run tests + build + archive verification together:
+## Unit and integration (`tests/`)
 
-```bash
-make check
-```
+| Suite | Covers |
+|---|---|
+| `kinematics.test.js` | PRNG determinism; difficulty grows with height; floor colours; crane velocity = derivative of position; pendulum period `2π√(L/g)`; **client ballistic integrator equals the Rapier engine** (0.1 mm); landing prediction; scoring |
+| `statics.test.js` | stability margin; lean in x and z; mass-weighted centre of mass; floors without contact |
+| `session.test.js` | deterministic world hash for a seed and inputs; a careful player builds 20 floors; a constant lean collapses through statics; misses cost blocks and become rubble (also when resting on rubble at tower height); three misses end the run; lag-compensation rewind applied, bounded, clamped, and ignored when off; one release per floor; snapshot contents and assist prediction; assist halves scores; daily mode target |
+| `records.test.js` | name rules (length, characters, reserved and blocked words, non-Latin letters); uniqueness across case and look-alikes; token hashing; best run per player; per-mode boards; unranked runs; forget / rename / remove |
+| `server.test.js` | static serving with ETag/304/gzip and CSP, sources not served; health and stats; no WebSocket without a name; cookie flags; cross-site claims refused; a full game over WebSocket (snapshots, release at the client tick, placement, ping, stats); simulated network distance; daily seed shared; registration rate limit |
 
----
+`tests/helpers/bot.js` plays sessions headlessly: it searches the next swing for the release tick whose
+predicted landing is closest to an aim point, and can aim off-centre to build leaning towers.
 
-## Test Suite Breakdown
+## End to end (`e2e/`)
 
-| Module | Focus | Key Invariants Verified |
-|---|---|---|
-| [tests/test_physics.py](../tests/test_physics.py) | Physics, PRNG & Replay Verifier | Mulberry32 golden vectors matching JS; 100-case randomized slicing fuzz verifying `kept + cut == orig` (`1e-9`); outward debris direction & torque sign; Perfect snap & `3×` combo expansion cap; Cantilever CoM statics; Atrium `2×` & Terrace `+150` scoring; ground bounce energy decay; wind bounds across 1,000 floors; full 3-tower City Block (`36` floors) & 20-floor Daily replay verification; malformed/tampered replay rejection |
-| [tests/test_edge_server.py](../tests/test_edge_server.py) | HTTP Edge Server & Concurrency | `AssetCache` `MISS → HIT`; SHA-256 `ETag` & `304 Not Modified`; negotiated `gzip`; `Server-Timing`, `CSP`, `X-Edge-Node`; `HEAD` & `OPTIONS` (`204`); `/favicon.svg`; raw & percent-encoded (`%2e%2e`) path traversal rejection; `/api/health`; `/api/edge/info` forwarded geo headers; `/api/challenge/daily` `304` & `400`; `/api/verify-run` stateless HMAC equivalence across 2 independent servers; `>64 KB` body rejection; 20-thread concurrent load test |
-| [tests/test_frontend_integrity.py](../tests/test_frontend_integrity.py) | Cross-Language & UI Integrity | HTML asset resolution & zero inline script/style CSP compliance; exact parity between `shared/constants.json`, `web/js/physics.js`, and `deploy/cloudflare/worker.js`; PRNG hex constant parity across Python, Web JS, and Worker JS; `#ECEEF0` + pastel theme tokens; `toFixed(6)` quantization in `main.js`; orthonormal projection markers in `renderer3d.js`; complete keyboard guide documentation & handler coverage; balanced JS delimiters; valid README doc links |
-| [tests/test_build_artifacts.py](../tests/test_build_artifacts.py) | Final Release Packaging (`dist/`) | End-to-end execution of `scripts/build.py` into a temp directory; presence of all 3 target folders & `.tar.gz`/`.zip` archives; `build-manifest.json` schema; `SHA256SUMS.txt` byte-level verification; extracting `pastel-skyline-self-hosted.tar.gz`, booting the extracted `server.edge_server` on a live localhost socket, and asserting `200 OK` + valid HMAC verification |
+Playwright starts the edge node and drives the real client in Chromium:
 
----
+- a name is required before playing (and short names are rejected);
+- careful releases place floors, the score rises, telemetry (round trip, edge step) is shown, no page
+  errors;
+- a run that ends in a collapse is saved under the player's name and appears on the all-time board.
 
-## Continuous Integration
+## CI
 
-[ci.yml](../.github/workflows/ci.yml) runs on every push and pull request to `main`:
-1. Executes `python3 -m unittest discover -s tests -v`.
-2. Builds `dist/` via `python3 scripts/build.py`.
-3. Verifies `sha256sum -c dist/SHA256SUMS.txt`.
-4. Uploads `dist/` as a downloadable GitHub Actions release artifact (`pastel-skyline-dist`).
+`.github/workflows/ci.yml` runs the unit/integration tests, builds the bundle, runs the end-to-end suite
+in headless Chromium, then builds the Docker image and smoke-tests the container.

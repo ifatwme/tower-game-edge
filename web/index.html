@@ -1,214 +1,157 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pastel Skyline — Stateless Edge 3D City Builder</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="stylesheet" href="/css/styles.css" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Stack a pastel tower with real rigid-body physics, simulated live on an edge node." />
+    <title>Pastel Skyline · edge physics tower game</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="dist/app.js"></script>
   </head>
   <body>
-    <canvas id="game-canvas" aria-label="3D Pastel Skyline City Canvas"></canvas>
+    <canvas id="view" aria-label="3D tower view"></canvas>
 
-    <!-- Top HUD -->
     <header class="hud-top">
-      <div class="hud-group">
-        <div class="pill" id="hud-mode-label">City Block</div>
-        <div class="pill">Score <span id="hud-score">0</span></div>
-        <div class="pill" id="hud-floor">T1/3 · 0/8</div>
-        <div class="pill" id="hud-combo">×0</div>
-        <div class="pill badge-standard" id="hud-block-type">Standard Floor</div>
-        <div class="pill pill-muted" id="hud-wind">Wind: Calm</div>
-        <div class="pill focus-meter" title="Hold Shift to slow sliding block">
-          <span>Focus</span>
-          <span class="focus-track"><span class="focus-fill" id="hud-focus-fill"></span></span>
-        </div>
-        <div class="pill pill-muted" id="hud-nudges">Nudges: ●●●</div>
+      <div class="card score-card" aria-live="polite">
+        <div class="stat"><span>Score</span><b id="score">0</b></div>
+        <div class="stat"><span>Floor</span><b id="floor">0</b></div>
+        <div class="stat"><span>Combo</span><b id="combo">–</b></div>
+        <div class="stat"><span>Blocks</span><b id="lives" class="lives">●●●</b></div>
       </div>
 
-      <div class="hud-group">
-        <button type="button" class="edge-pill-btn" id="edge-pill" aria-expanded="false">
-          <span class="edge-dot"></span>
-          <span id="edge-pill-text">Edge Connecting…</span>
-        </button>
+      <div class="card edge-card" id="edge-card">
+        <div class="edge-head">
+          <span class="dot" id="edge-dot" aria-hidden="true"></span>
+          <span id="edge-node">connecting…</span>
+          <button class="link-btn" id="edge-more" aria-expanded="false" aria-controls="edge-drawer">Node live</button>
+        </div>
+        <dl class="edge-grid">
+          <dt title="WebSocket round trip, measured every second">Round trip</dt><dd id="m-rtt">–</dd>
+          <dt title="Time from your release until the edge confirmed it">Input → edge</dt><dd id="m-input">–</dd>
+          <dt title="Rapier physics step time on the edge node (average per tick)">Edge physics</dt><dd id="m-step">–</dd>
+          <dt title="Snapshots received per second and stream bandwidth">Stream</dt><dd id="m-stream">–</dd>
+        </dl>
+        <div class="seg" id="net-seg" role="radiogroup" aria-label="Simulated network distance">
+          <button role="radio" data-net="edge" aria-checked="true">Edge</button>
+          <button role="radio" data-net="regional" aria-checked="false">+80 ms</button>
+          <button role="radio" data-net="distant" aria-checked="false">+240 ms</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="lagcomp" checked /> Lag compensation</label>
       </div>
     </header>
 
-    <!-- Collapsible Edge Telemetry Drawer -->
-    <aside class="edge-drawer hidden" id="edge-drawer">
-      <h3>Stateless Edge Inspector</h3>
-      <div id="edge-inspector-body">Loading edge telemetry…</div>
+    <aside id="edge-drawer" class="card drawer hidden" aria-label="Edge node live statistics">
+      <h3>Edge node, live</h3>
+      <dl class="edge-grid wide">
+        <dt>Active games</dt><dd id="n-sessions">–</dd>
+        <dt>Physics ticks / s</dt><dd id="n-ticks">–</dd>
+        <dt>Step avg / p95</dt><dd id="n-step">–</dd>
+        <dt>Tick-loop load</dt><dd id="n-load">–</dd>
+        <dt>Stream out</dt><dd id="n-out">–</dd>
+        <dt>Players' RTT avg / p95</dt><dd id="n-rtt">–</dd>
+        <dt>Lag-comp rewind avg</dt><dd id="n-rewind">–</dd>
+        <dt>Games / floors / collapses</dt><dd id="n-totals">–</dd>
+      </dl>
+      <canvas id="spark" width="300" height="60" aria-label="Edge tick-loop load, last 60 seconds"></canvas>
+      <p class="fine">Every game runs its own rigid-body world on this node at 60 Hz. Your browser only draws the stream.</p>
     </aside>
 
-    <!-- Bottom Always-Visible Keyboard Bar -->
-    <footer class="hud-bottom" aria-label="Keyboard Controls">
-      <span class="key-hint"><kbd>Space</kbd>/<kbd>Enter</kbd> Drop</span>
-      <span class="key-hint"><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Air Nudge</span>
-      <span class="key-hint"><kbd>Shift</kbd> Focus Slow-Mo</span>
-      <span class="key-hint"><kbd>Q</kbd>/<kbd>E</kbd> Orbit 3D</span>
-      <span class="key-hint"><kbd>P</kbd> Pause</span>
-      <span class="key-hint"><kbd>R</kbd> Restart</span>
-      <button type="button" class="inline-btn" id="btn-help-open">H: Guide</button>
-      <button type="button" class="inline-btn" id="btn-mute">M: Sound</button>
-    </footer>
+    <div class="hud-bottom">
+      <div class="card meter" title="Worst support margin in the tower (edge statics analysis)">
+        <span>Stability</span>
+        <div class="bar"><i id="stab-fill"></i></div>
+        <b id="stab-text">–</b>
+      </div>
+      <div class="card meter" title="Steady wind on the hanging and falling block">
+        <span>Wind</span>
+        <b id="wind-arrow" class="arrow">·</b>
+        <b id="wind-text">calm</b>
+      </div>
+      <div class="card meter type-card" title="Material of the hanging floor">
+        <span>Next</span>
+        <b id="type-text">–</b>
+      </div>
+    </div>
+    <div class="hint" id="hint">Space / click / tap to release · Q E or drag to orbit · H help</div>
+    <div id="toast" class="toast" aria-live="assertive"></div>
+    <div id="offline" class="banner hidden">Edge node unreachable, reconnecting…</div>
 
-    <!-- Title Overlay -->
-    <section class="overlay" id="overlay-title">
-      <div class="card">
-        <div class="eyebrow">Stateless · Single-Player · Edge-Verified</div>
-        <h1>Pastel Skyline</h1>
-        <p class="subtitle">
-          Stack 3D architectural floors onto a clean light-gray city plinth. Overhanging slices
-          shear cleanly under gravity; consecutive perfect alignments rebuild floor width.
-        </p>
+    <section id="name" class="overlay hidden" aria-labelledby="name-h">
+      <form class="panel" id="name-form" autocomplete="off">
+        <h1 id="name-h">Pastel Skyline</h1>
+        <p class="lead">Pick the name you will compete under. Every run is simulated and scored on the edge node and goes on the all-time board.</p>
+        <label class="field">
+          <span>Your name</span>
+          <input id="name-input" name="name" maxlength="16" spellcheck="false" autocapitalize="off" placeholder="3–16 letters or digits" />
+        </label>
+        <p class="error" id="name-error" role="alert"></p>
+        <button class="primary" id="name-btn" type="submit">Claim name &amp; play</button>
+        <p class="fine">Your name is public on the leaderboard. It is remembered by this browser only: if you clear its cookies, you will need a new name.</p>
+      </form>
+    </section>
 
-        <div class="mode-grid" role="group" aria-label="Game Mode">
-          <button type="button" class="mode-btn" data-mode="skyscraper">
-            <strong>1 · Skyscraper</strong>
-            <span>Endless single tower climb</span>
+    <section id="title" class="overlay" aria-labelledby="title-h">
+      <div class="panel">
+        <h1 id="title-h">Pastel Skyline</h1>
+        <p class="lead">Stack a tower with a swinging crane. Gravity, mass, friction and wind are real, and the physics runs live on the edge node, not in your browser.</p>
+        <p class="player-line">Playing as <b id="player-name">…</b><span id="player-best"></span> · <button class="link-btn" id="forget-btn" type="button">forget me</button></p>
+        <div class="modes" role="radiogroup" aria-label="Game mode">
+          <button class="mode" role="radio" data-mode="classic" aria-checked="true">
+            <b>Classic</b><span>Build as high as you can. It gets harder with every floor; three dropped blocks or a collapse ends the run.</span><kbd>1</kbd>
           </button>
-          <button type="button" class="mode-btn active" data-mode="city_block">
-            <strong>2 · City Block</strong>
-            <span>3 towers (8, 12, 16 floors)</span>
-          </button>
-          <button type="button" class="mode-btn" data-mode="daily">
-            <strong>3 · Daily Edge</strong>
-            <span id="daily-subtitle">20 floors · Deterministic seed</span>
+          <button class="mode" role="radio" data-mode="daily" aria-checked="false">
+            <b>Daily skyline</b><span>Today's 25 floors: the same swings and wind for everyone.</span><kbd>2</kbd>
           </button>
         </div>
+        <label class="toggle"><input type="checkbox" id="assist" /> Edge assist: live landing prediction from the edge (half points, unranked)</label>
+        <button class="primary" id="start-btn" disabled>Connecting…</button>
+        <div class="board" id="title-board"></div>
+        <button class="link-btn" id="help-btn">How to play &amp; how the edge works</button>
+      </div>
+    </section>
 
-        <div class="btn-row">
-          <button type="button" class="btn-primary" id="btn-start">
-            Start Building (Space / Enter)
-          </button>
-          <button type="button" class="btn-secondary" id="btn-help-title">
-            Keyboard &amp; Physics Guide (H)
-          </button>
+    <section id="over" class="overlay hidden" aria-labelledby="over-h">
+      <div class="panel">
+        <h2 id="over-h">Tower collapsed</h2>
+        <p class="lead" id="over-reason"></p>
+        <div class="results">
+          <div><span>Score</span><b id="r-score">0</b></div>
+          <div><span>Floors</span><b id="r-floors">0</b></div>
+          <div><span>Perfect</span><b id="r-perfects">0</b></div>
+          <div><span>Best combo</span><b id="r-combo">0</b></div>
+        </div>
+        <p class="rank-line" id="r-rank"></p>
+        <p class="verified" id="r-verified"></p>
+        <div class="board" id="over-board"></div>
+        <div class="row">
+          <button class="primary" id="again-btn">Play again <kbd>Space</kbd></button>
+          <button class="secondary" id="menu-btn">Menu</button>
         </div>
       </div>
     </section>
 
-    <!-- Pause Overlay -->
-    <section class="overlay hidden" id="overlay-pause">
-      <div class="card">
-        <div class="eyebrow">Paused</div>
-        <h2>Construction Halted</h2>
-        <p class="subtitle">Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume building.</p>
-        <div class="btn-row">
-          <button type="button" class="btn-primary" id="btn-resume">Resume</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- End / Verification Summary Overlay -->
-    <section class="overlay hidden" id="overlay-end">
-      <div class="card">
-        <div class="eyebrow">Run Summary</div>
-        <h2 id="end-title">District Skyline Complete</h2>
-        <div class="stats-grid">
-          <div class="stat-box"><small>Score</small><strong id="end-score">0</strong></div>
-          <div class="stat-box"><small>Floors</small><strong id="end-floors">0</strong></div>
-          <div class="stat-box"><small>Perfects</small><strong id="end-perfects">0</strong></div>
-          <div class="stat-box"><small>Best Combo</small><strong id="end-combo">×0</strong></div>
-        </div>
-        <div class="verify-badge verify-pending" id="verify-badge">Verifying on Edge…</div>
-        <div class="verify-detail" id="verify-detail"></div>
-        <div class="btn-row">
-          <button type="button" class="btn-primary" id="btn-restart-end">
-            Build Again (Space / R)
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Written Keyboard & Physics Help Modal -->
-    <section class="overlay hidden" id="modal-help" role="dialog" aria-modal="true" aria-labelledby="help-title">
-      <div class="card card-wide">
-        <div class="eyebrow">Player Manual</div>
-        <h2 id="help-title">Keyboard Controls &amp; Architectural Physics</h2>
-        <p class="subtitle">
-          Every physical interaction is deterministic and verified statelessly by the Edge Server.
-        </p>
-
-        <table class="help-table">
-          <thead>
-            <tr>
-              <th>Key</th>
-              <th>Action</th>
-              <th>Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><kbd>Space</kbd> / <kbd>Enter</kbd></td>
-              <td>Drop Floor / Start</td>
-              <td>Locks the sliding 3D block onto the tower below (left click also works).</td>
-            </tr>
-            <tr>
-              <td><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd></td>
-              <td>Stabilizer Air-Nudge</td>
-              <td>Shifts the sliding block by 0.22 units (3 charges; +1 every 3× Perfect combo).</td>
-            </tr>
-            <tr>
-              <td><kbd>Shift</kbd></td>
-              <td>Focus Slow-Mo</td>
-              <td>Hold to slow slider speed to 45% while Focus energy lasts; recharges when released.</td>
-            </tr>
-            <tr>
-              <td><kbd>Q</kbd> / <kbd>E</kbd></td>
-              <td>Orbit 3D Camera</td>
-              <td>Rotates the city-block view around the tower in 45° increments.</td>
-            </tr>
-            <tr>
-              <td><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></td>
-              <td>Switch Mode</td>
-              <td>1: Endless Skyscraper · 2: 3-Tower City Block · 3: Daily Edge Challenge.</td>
-            </tr>
-            <tr>
-              <td><kbd>P</kbd> / <kbd>R</kbd> / <kbd>M</kbd> / <kbd>H</kbd></td>
-              <td>Utility</td>
-              <td>P: Pause · R: Restart run · M: Mute procedural synth · H or ?: Toggle this guide · Esc: Close.</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <h3>Physical Rules &amp; Special City Blocks</h3>
-        <ul class="guide-list">
-          <li>
-            <strong>Planar Slicing &amp; Gravity:</strong> Any overhang past the supporting floor is cleanly
-            sheared off and tumbles away under gravity (24 u/s²) with outward momentum and ground bounce.
-            Remaining width below 0.35 units causes structural collapse.
-          </li>
-          <li>
-            <strong>Perfect Snap &amp; Recovery:</strong> Dropping within ±0.16 units snaps cleanly with no cut.
-            Reaching a 3× Perfect combo expands your slab footprint (+0.24 units, capped at full 4.0 width).
-          </li>
-          <li>
-            <strong>Cantilever Truss:</strong> Steel-braced floors tolerate overhang without slicing as long as
-            the block's center of mass stays directly above the supporting floor below.
-          </li>
-          <li>
-            <strong>Sky Terrace (Every 5th Floor):</strong> Adds rooftop greenery and +150 base points.
-          </li>
-          <li>
-            <strong>Glass Atrium:</strong> Translucent pastel glass floor yielding 2× points at 1.12× slide speed.
-          </li>
-          <li>
-            <strong>Altitude Crosswind (Floor 8+):</strong> Smooth wind drift affects slide velocity; watch the
-            Wind indicator in the top HUD and the drifting wind ribbons.
-          </li>
-          <li>
-            <strong>Stateless Edge Verification:</strong> When your run ends, your compact drop coordinates and
-            seed are re-simulated on the Edge node and sealed with an HMAC-SHA256 signature.
-          </li>
+    <section id="help" class="overlay hidden" aria-labelledby="help-h">
+      <div class="panel help">
+        <h2 id="help-h">How to play</h2>
+        <ul>
+          <li><b>Release</b> the hanging floor with <kbd>Space</kbd>, a click or a tap. It keeps the crane's swing velocity, so it flies in an arc: release a little early to land it centred.</li>
+          <li><b>Perfect</b> = landing within 6 cm of the floor below. Perfects in a row build a combo.</li>
+          <li><b>Lean</b> adds up. The stability meter shows how close the tower's centre of mass is to the edge of its support. Correct a lean by landing the next floors slightly to the other side.</li>
+          <li><b>Materials</b>: glass is light (worth 1.5×), concrete is heavy, every 10th floor is a roof garden (+100).</li>
+          <li><b>Higher up</b> the rope gets shorter (faster swing), the trolley starts travelling and wind pushes the block.</li>
+          <li><b>Records</b>: every run is saved under your name; the boards show each player's best, all-time.</li>
+          <li><kbd>Q</kbd>/<kbd>E</kbd> or drag: orbit · wheel: zoom · <kbd>M</kbd>: sound · <kbd>N</kbd>: network distance · <kbd>L</kbd>: lag compensation</li>
         </ul>
-
-        <div class="btn-row">
-          <button type="button" class="btn-primary" id="btn-help-close">Close Guide (Esc / H)</button>
-        </div>
+        <h2>How the edge works</h2>
+        <ul>
+          <li>Your game is a Rapier rigid-body world running on the edge node at 60 ticks per second. It streams 30 snapshots per second to your browser, which interpolates and draws them.</li>
+          <li>The edge also runs a statics check on every placement: if the centre of mass above any floor leaves its support, that part of the tower is released to the physics engine and falls.</li>
+          <li><b>Lag compensation</b>: your release is stamped with the edge tick you were looking at, and the edge applies it at that moment (up to 350 ms back). Turn it off and add network distance to feel what a far-away server does to a timing game.</li>
+          <li>The score is computed by the edge's own simulation, so there is no client score to fake.</li>
+        </ul>
+        <button class="primary" id="help-close">Got it</button>
       </div>
     </section>
-
-    <script type="module" src="/js/main.js"></script>
   </body>
 </html>

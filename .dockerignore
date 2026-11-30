@@ -1,0 +1,12 @@
+node_modules
+web/dist
+test-results
+playwright-report
+.git
+.github
+e2e
+tests
+docs
+*.md
+.env
+data

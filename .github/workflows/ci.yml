@@ -1,4 +1,4 @@
-name: CI — Test & Release Build
+name: CI
 
 on:
   push:
@@ -6,30 +6,46 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  test-and-build:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
-
-      - name: Run full automated test suite
-        run: python3 -m unittest discover -s tests -v
-
-      - name: Build cloud release bundles
-        run: python3 scripts/build.py
-
-      - name: Verify SHA-256 release checksums
-        run: cd dist && sha256sum -c SHA256SUMS.txt
-
-      - name: Upload dist release artifacts
-        uses: actions/upload-artifact@v4
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit and integration tests
+        run: npm test
+      - name: Build browser bundle
+        run: npm run build
+      - name: Install Chromium for end-to-end tests
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests (headless Chromium)
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
         with:
-          name: pastel-skyline-dist
-          path: dist/
-          retention-days: 30
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t pastel-skyline:ci .
+      - name: Smoke test the container
+        run: |
+          docker run -d --name skyline -p 8787:8787 pastel-skyline:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8787/api/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8787/ | grep -q "Pastel Skyline"
+          curl -fsS -o /dev/null http://127.0.0.1:8787/dist/app.js
+          docker logs skyline

@@ -1,19 +1,26 @@
 # Changelog
 
-All notable changes to **Pastel Skyline** are documented in this file.
+## 2.0.0
 
-## [1.0.0] - 2026-11-27
+A rebuild around real physics simulated on the edge node.
 
-### Added
-- **Stateless Physics & Verification Engine (`server/game_physics.py`, `shared/constants.json`):**
-  - 32-bit deterministic Mulberry32 PRNG synchronized bit-for-bit across Python and JavaScript.
-  - Exact 3D AABB slicing with volume conservation, Perfect Snap + `3×` combo footprint recovery, Cantilever Truss center-of-mass statics, Sky Terraces, Glass Atriums (`2×`), and altitude crosswinds.
-  - Rigid-body falling debris simulation under gravity (`24 u/s²`) with ground bounce restitution (`0.25`).
-  - Deterministic UTC Daily Challenge derivation and full run replay verifier (`verify_run`).
-- **Self-Hosted Stateless Edge Server (`server/edge_server.py`):**
-  - Thread-safe in-memory `AssetCache` with SHA-256 `ETag`, `304 Not Modified`, negotiated `gzip`, `X-Edge-Cache`, `Server-Timing`, and strict CSP headers.
-  - Endpoints: `/api/health`, `/api/edge/info`, `/api/challenge/daily`, `/api/verify-run` (HMAC-SHA256 sealed), `OPTIONS` preflight, and percent-decoded traversal protection.
-- **3D Pastel Frontend (`web/`):**
-  - Neutral light-gray (`#ECEEF0`) architectural plinth stage with orthonormal 3D camera projection, `Q`/`E` orbit, dynamic painter's-algorithm depth sorting, pastel daylight shading, procedural Web Audio marimba synth, Edge Telemetry drawer, and full in-game Keyboard & Physics Manual (`H`).
-- **Cloud Release Build Pipeline & CI (`scripts/build.py`, `.github/workflows/ci.yml`):**
-  - Generates checksum-verified `dist/` archives for Self-Hosted Edge (`tar.gz`), Cloudflare Workers (`zip`), and Static CDN (`zip`), plus full test coverage and documentation.
+- **Edge-authoritative physics**: every game is a Rapier rigid-body world on the edge node at 60 Hz,
+  streamed to the browser at 30 snapshots per second with interpolation.
+- **Crane gameplay**: floors hang from a pendulum crane and are released onto the tower; no slicing.
+  They fly ballistically, land, slide and can tip the tower. Difficulty grows with height (shorter rope,
+  wider swing, wind, trolley travel).
+- **Statics**: a structural check on every placement; a tower whose centre of mass leaves its support
+  collapses through the physics engine.
+- **Lag compensation** with bounded rewind, client-side flight prediction using the engine's own
+  integrator, and a **network-distance switch** (+80 / +240 ms) to feel edge versus distant servers.
+- **Live telemetry** for the player and for the node; optional edge-computed landing prediction (assist).
+- **Players and records**: a public name is required to play; runs are scored by the edge and kept in
+  SQLite; all-time boards per mode.
+- **WebGL rendering** with three.js: soft shadows, pastel plaza and city, animated crane.
+- Node.js server replaces the Python server; the Cloudflare Worker and static-CDN bundles were removed
+  (the game needs a stateful real-time node).
+- Tests: unit, integration and Playwright end-to-end; CI with Docker smoke test.
+
+## 1.0.0
+
+- Initial stacking game with client-side simulation and replay verification on the server.
