@@ -39,6 +39,33 @@ const NEXT_CRANE_DELAY = Math.round(0.35 * TICK_RATE);
 
 const r4 = (v) => Math.round(v * 1e4) / 1e4;
 
+// plain fields that make up a game besides the physics world and the body table
+const STATE_FIELDS = [
+  "seed",
+  "mode",
+  "assist",
+  "lagComp",
+  "tick",
+  "nextId",
+  "floors",
+  "state",
+  "crane",
+  "spec",
+  "active",
+  "quietTicks",
+  "fallTicks",
+  "waitTicks",
+  "collapseTicks",
+  "score",
+  "combo",
+  "maxCombo",
+  "perfects",
+  "lives",
+  "misses",
+  "result",
+  "prediction",
+];
+
 export class GameSession {
   /**
    * @param {object} R initialised Rapier module
@@ -251,6 +278,56 @@ export class GameSession {
       this.world.free();
       this.world = null;
     }
+  }
+
+  // ── stateless resumption (edge-function build) ─────────────────────────────
+
+  /**
+   * Complete game state: the rules' fields as JSON plus the Rapier world as a binary snapshot (velocities,
+   * contacts and sleep states included). `GameSession.importState` resumes it bit-for-bit.
+   */
+  exportState() {
+    const fields = {};
+    for (const k of STATE_FIELDS) fields[k] = this[k];
+    fields.target = Number.isFinite(this.target) ? this.target : null;
+    fields.stability = { ...this.stability, margin: Number.isFinite(this.stability.margin) ? this.stability.margin : null };
+    fields.bodies = [...this.bodies.values()].map((r) => ({
+      id: r.id,
+      h: r.body.handle,
+      kind: r.kind,
+      fixed: r.fixed,
+      size: r.size,
+      color: r.color,
+      type: r.type,
+      floor: r.floor,
+      placedY: r.placedY,
+      mass: r.mass,
+    }));
+    return { fields, world: this.world.takeSnapshot() };
+  }
+
+  static importState(R, { fields, world }) {
+    const s = Object.create(GameSession.prototype);
+    s.R = R;
+    for (const k of STATE_FIELDS) s[k] = fields[k];
+    s.target = fields.target === null ? Infinity : fields.target;
+    s.stability = { ...fields.stability, margin: fields.stability.margin ?? Infinity };
+    s.outbox = [];
+    s.world = R.World.restoreSnapshot(world);
+    s.bodies = new Map();
+    for (const b of fields.bodies) {
+      const body = s.world.getRigidBody(b.h);
+      if (!body) throw new Error("snapshot does not match its body list");
+      const { h, ...rest } = b;
+      s.bodies.set(b.id, { ...rest, body });
+    }
+    return s;
+  }
+
+  /** True when every moving body is asleep (nothing can change until the next input). */
+  isAtRest() {
+    for (const rec of this.bodies.values()) if (!rec.fixed && !rec.body.isSleeping()) return false;
+    return true;
   }
 
   // ── internals ──────────────────────────────────────────────────────────────

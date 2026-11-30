@@ -1,7 +1,7 @@
 // Pastel Skyline edge node: serves the game, runs every player's physics world at 60 Hz and streams it
 // back over WebSocket. Standard library + `ws` + the Rapier physics engine; no database, no cloud services.
 
-import { createHash, randomInt } from "node:crypto";
+import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
@@ -84,6 +84,8 @@ export function loadConfig(env = process.env) {
     idleSec: Number(env.IDLE_TIMEOUT_SEC ?? 180), // no input, not in a game
     idleGameSec: Number(env.IDLE_GAME_TIMEOUT_SEC ?? 600), // no input during a game
     registrationsPerHour: Number(env.REGISTRATIONS_PER_IP_PER_HOUR ?? 5),
+    // shared with the edge-function build (edge/worker.js); unset = edge-function endpoints disabled
+    edgeSecret: env.EDGE_SHARED_SECRET && env.EDGE_SHARED_SECRET.length >= 32 ? env.EDGE_SHARED_SECRET : null,
   };
 }
 
@@ -296,6 +298,7 @@ export async function createEdgeNode(config = loadConfig()) {
   const clients = new Set();
   const node = { config, stats, records, clients };
   const registrations = new Map(); // ip -> timestamps of recent name claims (rate limit)
+  const edgeRuns = new Map(); // runId -> {seen:Set(drop numbers), tainted, done, exp} (edge-function games)
 
   const baseHeaders = {
     "Content-Security-Policy": CSP,
@@ -337,7 +340,74 @@ export async function createEdgeNode(config = loadConfig()) {
     return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${https ? "; Secure" : ""}`;
   }
 
+  /** Request signed by the edge-function build with the shared secret (fresh within 5 minutes). */
+  function edgeSigned(req, body = "") {
+    if (!config.edgeSecret) return false;
+    const ts = req.headers["x-edge-ts"];
+    if (typeof ts !== "string" || !(Math.abs(Date.now() - Number(ts)) < 300e3)) return false;
+    const ip = req.headers["x-edge-client-ip"] ?? "";
+    const expect = createHmac("sha256", config.edgeSecret)
+      .update(`${ts}.${ip}.${req.method}.${req.url}.${body}`)
+      .digest();
+    const got = Buffer.from(String(req.headers["x-edge-sig"] ?? ""), "hex");
+    return got.length === expect.length && timingSafeEqual(got, expect);
+  }
+
+  function edgeRun(runId) {
+    const now = Date.now();
+    for (const [id, r] of edgeRuns) if (r.exp < now) edgeRuns.delete(id);
+    let run = edgeRuns.get(runId);
+    if (!run) {
+      if (edgeRuns.size >= 20000) return null;
+      run = { seen: new Set(), tainted: false, done: false, exp: now + 6 * 3600e3 };
+      edgeRuns.set(runId, run);
+    }
+    return run;
+  }
+
+  /**
+   * Reports from the edge-function build. Each drop of a game is reported once; a drop number seen twice
+   * means an earlier game state was replayed (to retry a drop), and the run is not recorded.
+   */
+  async function handleEdgeReport(req, res, url) {
+    const body = await readBody(req, 8192);
+    if (body === null) return sendJson(res, 413, { error: "request too large" });
+    if (!edgeSigned(req, body)) return sendJson(res, 403, { error: "forbidden" });
+    let msg;
+    try {
+      msg = JSON.parse(body);
+    } catch {
+      return sendJson(res, 400, { error: "malformed JSON" });
+    }
+    if (typeof msg.runId !== "string" || msg.runId.length > 40) return sendJson(res, 400, { error: "bad run" });
+    const run = edgeRun(msg.runId);
+    if (!run) return sendJson(res, 503, { error: "busy" });
+    if (url.pathname === "/api/edge/drop-log") {
+      const n = Number(msg.n);
+      if (run.seen.has(n) || run.done) run.tainted = true;
+      run.seen.add(n);
+      return sendJson(res, 200, { ok: true });
+    }
+    // /api/edge/run: a finished game
+    const r = msg.result;
+    const ok =
+      r && MODES.includes(r.mode) && [r.score, r.floors, r.perfects, r.maxCombo, r.seed].every(Number.isSafeInteger);
+    if (!ok) return sendJson(res, 400, { error: "bad result" });
+    const fail = (error) => sendJson(res, 200, { t: "ranked", mode: r.mode, ranked: false, rank: null, error, board: records.board(r.mode, 10) });
+    const player = playerFromRequest(req);
+    if (!player || player.name !== msg.player) return fail("This game was started under a different name.");
+    if (run.done) return fail("This game was already recorded.");
+    if (run.seen.has(Number(msg.drops))) run.tainted = true;
+    run.done = true;
+    if (run.tainted) return fail("An earlier game state was replayed, so this run was not recorded.");
+    const saved = records.saveRun(player.id, r, { lagComp: msg.lagComp !== false, net: String(msg.net ?? "edge").slice(0, 16) });
+    stats.totals.games += 1;
+    if (r.perfects) stats.totals.perfects += r.perfects;
+    return sendJson(res, 200, { t: "ranked", mode: r.mode, ...saved, board: records.board(r.mode, 10) });
+  }
+
   async function handlePost(req, res, url) {
+    if (url.pathname === "/api/edge/run" || url.pathname === "/api/edge/drop-log") return handleEdgeReport(req, res, url);
     if (!sameOrigin(req)) return sendJson(res, 403, { error: "forbidden" });
     if (url.pathname === "/api/player") {
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) {
@@ -351,7 +421,8 @@ export async function createEdgeNode(config = loadConfig()) {
       } catch {
         return sendJson(res, 400, { error: "malformed JSON" });
       }
-      const ip = clientIp(req);
+      // proxied by the edge-function build: the signed header carries the player's address
+      const ip = edgeSigned(req, body) ? `edge:${req.headers["x-edge-client-ip"]}` : clientIp(req);
       const now = Date.now();
       const recent = (registrations.get(ip) ?? []).filter((t) => now - t < 3600e3);
       if (recent.length >= config.registrationsPerHour) {

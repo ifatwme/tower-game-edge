@@ -26,6 +26,7 @@ capabilities dropped.
 | `REGISTRATIONS_PER_IP_PER_HOUR` | `5` | new names per client address per hour |
 | `IDLE_TIMEOUT_SEC` | `180` | close a connection without a game after this long |
 | `IDLE_GAME_TIMEOUT_SEC` | `600` | close a connection during a game after this long without input |
+| `EDGE_SHARED_SECRET` | – | ≥ 32 characters; accepts runs and name claims relayed by the [edge-function build](EDGE_FUNCTION.md) (unset = disabled) |
 
 ## Behind a reverse proxy
 

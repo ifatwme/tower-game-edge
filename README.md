@@ -56,10 +56,24 @@ npm run dev        # builds the browser bundle and starts the edge node on http:
 
 Configuration is through environment variables; see [deployment](docs/DEPLOYMENT.md).
 
+### As an edge function (single JavaScript file)
+
+The game also builds into **one self-contained file** for edge-function platforms that run a
+service-worker script (`addEventListener("fetch", …)`) at the location nearest to each player. The
+function serves the client and simulates every drop with the same physics engine; the game state travels
+with the player as a signed token, and names and records stay on a Node.js server.
+
+```bash
+ORIGIN_URL=https://<records-server> EDGE_SECRET=<shared secret> npm run build:edge
+# → dist-edge/pastel-skyline-edge.js, upload it with the provider's CLI
+```
+
+See [edge-function build](docs/EDGE_FUNCTION.md).
+
 ## Tests
 
 ```bash
-npm test           # unit + integration: kinematics, statics, physics sessions, records, HTTP/WebSocket
+npm test           # unit + integration: kinematics, statics, physics sessions, records, HTTP/WebSocket, edge function
 npm run e2e        # headless Chromium plays the game end to end (needs `npx playwright install chromium`)
 ```
 
@@ -73,6 +87,7 @@ See [testing](docs/TESTING.md) for what each suite covers.
 | [Architecture](docs/ARCHITECTURE.md) | Edge node, timeline and interpolation, lag compensation, protocol |
 | [Physics](docs/PHYSICS.md) | Crane pendulum, ballistic flight, rigid bodies, statics, difficulty |
 | [Deployment](docs/DEPLOYMENT.md) | Docker, configuration, reverse proxy, data and moderation |
+| [Edge-function build](docs/EDGE_FUNCTION.md) | Single-file bundle, stateless game tokens, origin for records |
 | [Testing](docs/TESTING.md) | Test suites and CI |
 | [Changelog](CHANGELOG.md) | Release notes |
 

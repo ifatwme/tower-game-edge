@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0
+
+- **Edge-function build**: `npm run build:edge` produces one self-contained JavaScript file
+  (service-worker syntax) with the client, the Rapier engine and a stateless game server. Each drop is
+  one request; the complete game, including a binary Rapier world snapshot, travels as a signed token and
+  resumes bit-for-bit. Names and records stay on the Node.js server, which accepts signed runs and refuses
+  runs in which an earlier state was replayed. See `docs/EDGE_FUNCTION.md`.
+- `scripts/edge-local.mjs` runs a built bundle locally in a Web-API-only sandbox.
+- Fix: the crane mast disappeared after the first floors (stale bounding sphere, frustum culling).
+
 ## 2.0.0
 
 A rebuild around real physics simulated on the edge node.

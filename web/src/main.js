@@ -4,6 +4,7 @@ import { BLOCK, BLOCK_TYPES, NETWORK_PROFILES, TICK_RATE } from "../../shared/co
 import { ballisticAt, craneState, predictLanding } from "../../shared/kinematics.js";
 import { Sfx } from "./audio.js";
 import { EdgeLink } from "./net.js";
+import { FunctionLink } from "./net-http.js";
 import { Scene3D } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,8 +16,11 @@ class Game {
     this.canvas = $("view");
     this.scene = new Scene3D(this.canvas);
     this.sfx = new Sfx();
+    // the edge-function build marks its page: stateless HTTPS requests instead of a live WebSocket
+    this.http = document.querySelector('meta[name="skyline-transport"]')?.content === "http";
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    this.link = new EdgeLink(`${proto}//${location.host}/ws`);
+    this.link = this.http ? new FunctionLink() : new EdgeLink(`${proto}//${location.host}/ws`);
+    if (this.http) this._relabelForFunction();
 
     this.ui = "connecting"; // connecting | title | playing | over
     this.mode = "classic";
@@ -202,6 +206,18 @@ class Game {
       this._renderBoard($("over-board"), d.board, `All-time · ${d.mode === "daily" ? "Daily" : "Classic"}`);
     });
     L.addEventListener("stats", (e) => this._onStats(e.detail));
+    L.addEventListener("edge-error", (e) => {
+      const { status, error } = e.detail;
+      if (status === 401) {
+        this.player = null;
+        this._showName();
+        return;
+      }
+      this.scene.clearBodies();
+      this._resetRun();
+      this._showTitle();
+      this._toast("The edge function did not answer", status === 410 ? "the game expired" : error);
+    });
     L.addEventListener("cfg", (e) => {
       this.net = e.detail.net;
       this.lagComp = e.detail.lagComp;
@@ -480,13 +496,48 @@ class Game {
       this.inputMs === undefined
         ? "–"
         : `${Math.round(this.inputMs)} ms${this.rewindMs ? ` · ↺${Math.round(this.rewindMs)}` : ""}`;
-    $("m-step").textContent = this.lastStats ? `${this.lastStats.node.stepAvgMs.toFixed(3)} ms` : "–";
-    $("m-stream").textContent = `${Math.round(L.meter.snapsPerSec)}/s · ${fmtBytes(L.meter.bytesPerSec)}`;
+    $("m-step").textContent = this.lastStats?.node.stepAvgMs ? `${this.lastStats.node.stepAvgMs.toFixed(3)} ms` : "–";
+    $("m-stream").textContent =
+      this.http && L.last
+        ? `${L.last.frames} frames · ${(L.last.bytes / 1024).toFixed(1)} KB / drop`
+        : this.http
+          ? "on release"
+          : `${Math.round(L.meter.snapsPerSec)}/s · ${fmtBytes(L.meter.bytesPerSec)}`;
     if (this.run.spec) this._hudSpec();
+  }
+
+  /** Edge-function build: the panel describes the last request instead of a long-running node. */
+  _relabelForFunction() {
+    const labels = {
+      "n-sessions": "Games held in memory",
+      "n-ticks": "Physics for last drop",
+      "n-step": "Step avg (last drop)",
+      "n-load": "Edge compute, last drop",
+      "n-out": "Last response",
+      "n-rtt": "Your RTT avg / p95",
+      "n-rewind": "Lag-comp rewind avg",
+      "n-totals": "Your games / floors / collapses",
+    };
+    for (const [id, text] of Object.entries(labels)) {
+      const dt = $(id)?.previousElementSibling;
+      if (dt) dt.textContent = text;
+    }
   }
 
   _onStats(s) {
     this.lastStats = s;
+    if (s.http) {
+      const n = s.node;
+      $("n-sessions").textContent = n.sessions;
+      $("n-ticks").textContent = n.ticksPerSec;
+      $("n-step").textContent = n.stepAvgMs ? `${n.stepAvgMs.toFixed(3)} ms` : "–";
+      $("n-load").textContent = fmtMs(n.tickLoadPct);
+      $("n-out").textContent = n.bytesOut >= 1024 ? `${(n.bytesOut / 1024).toFixed(1)} KB` : `${n.bytesOut} B`;
+      $("n-rtt").textContent = `${fmtMs(n.rttAvgMs)} / ${fmtMs(n.rttP95Ms)}`;
+      $("n-rewind").textContent = fmtMs(n.rewindAvgMs);
+      $("n-totals").textContent = `${s.totals.games} / ${s.totals.placements} / ${s.totals.collapses}`;
+      return;
+    }
     this.statsHistory.push(s.node);
     if (this.statsHistory.length > 60) this.statsHistory.shift();
     const n = s.node;
@@ -577,7 +628,9 @@ class Game {
     $("r-floors").textContent = res.floors;
     $("r-perfects").textContent = res.perfects;
     $("r-combo").textContent = res.maxCombo;
-    $("r-verified").textContent = `Simulated and scored on edge node ${this.link.welcome?.node ?? ""}${
+    $("r-verified").textContent = `Simulated and scored ${
+      this.http ? `by the edge function (${this.link.welcome?.region ?? "edge"})` : `on edge node ${this.link.welcome?.node ?? ""}`
+    }${
       res.assist ? " (assist on, unranked)" : ""
     }.`;
     this._rankLine();
