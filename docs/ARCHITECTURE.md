@@ -49,7 +49,7 @@ renderTick = localTick + offset − buffer
 1. The player presses release while seeing the crane at render tick *t*. The client sends
    `{t: "release", tick: t}`.
 2. With **lag compensation** on, the client immediately starts drawing the flight from *t* (prediction),
-   and the edge applies the release at *t* — bounded to at most 21 ticks (350 ms) in the past and never
+   and the edge applies the release at *t* — bounded to at most 30 ticks (500 ms) in the past and never
    before the crane appeared. The block has been in free fall since *t*, so the edge advances it to
    "now" with the same discrete integrator the physics engine uses (semi-implicit Euler, 4 sub-steps
    per tick, gravity + wind). The shortest fall to the tower top is longer than the maximum rewind, so

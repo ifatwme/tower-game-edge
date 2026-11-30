@@ -29,7 +29,9 @@ The hanging floor is a small-angle pendulum under a trolley that stays above the
 - height follows the rope: `y = y_pivot − √(L² − x² − z²)`.
 
 Velocities are the exact time derivatives (a test checks them numerically). On release the block keeps
-the crane velocity and flies ballistically under gravity and the wind acceleration.
+the crane velocity and flies ballistically under gravity and the wind acceleration. At rest the hanging
+floor's bottom is 1.6 m above the tower top, so every fall lasts at least ~0.57 s — longer than the
+500 ms lag-compensation window, which is what makes a rewound release safe to apply.
 
 ## Flight
 

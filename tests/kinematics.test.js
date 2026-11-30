@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import R from "@dimforge/rapier3d-deterministic-compat";
 
-import { BLOCK, DT, GRAVITY, SUBSTEPS, THEME } from "../shared/constants.js";
+import { BLOCK, CRANE, DT, GRAVITY, MAX_REWIND_TICKS, SUBSTEPS, THEME } from "../shared/constants.js";
 import {
   ballisticAdvance,
   craneParams,
@@ -91,6 +91,21 @@ test("client ballistic prediction matches the edge physics engine exactly", asyn
   assert.ok(Math.abs(t.y - predicted[1]) < 1e-4);
   assert.ok(Math.abs(t.z - predicted[2]) < 1e-4);
   world.free();
+});
+
+test("every fall lasts longer than the lag-compensation window (rewound releases are safe)", () => {
+  for (const floor of [1, 5, 12, 25, 60]) {
+    const spec = floorSpec(31, floor);
+    const top = 3; // any tower height: the crane is positioned relative to it
+    const c = craneParams(spec, [0, top + CRANE.clearance + BLOCK.height + spec.rope, 0], 0);
+    let minFall = Infinity;
+    for (let k = 0; k < 900; k++) {
+      const s = craneState(c, k);
+      const land = predictLanding(s.pos, s.vel, [c.windX, c.windZ], top + BLOCK.height / 2);
+      minFall = Math.min(minFall, land.t);
+    }
+    assert.ok(minFall > MAX_REWIND_TICKS * DT, `floor ${floor}: min fall ${minFall.toFixed(3)} s`);
+  }
 });
 
 test("landing prediction solves the fall to the landing height", () => {

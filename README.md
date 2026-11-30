@@ -17,7 +17,7 @@ The game is built to make real-time processing close to the player visible and m
 - **Authoritative simulation.** Every game is its own physics world on the edge node, streamed to the
   browser as 30 snapshots per second and interpolated there.
 - **Lag compensation.** A release carries the edge tick the player was looking at; the edge applies it
-  at that moment (up to 350 ms back), so timing feels right even on a distant connection.
+  at that moment (up to 500 ms back), so timing feels right even on a distant connection.
 - **Live analysis.** Structural statics on every placement, a stability margin for the HUD and, with
   the assist enabled, a landing prediction computed on every snapshot.
 - **Feel the distance.** A switch adds simulated network distance (+80 ms or +240 ms round trip) and lag

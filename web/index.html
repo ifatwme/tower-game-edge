@@ -147,7 +147,7 @@
         <ul>
           <li>Your game is a Rapier rigid-body world running on the edge node at 60 ticks per second. It streams 30 snapshots per second to your browser, which interpolates and draws them.</li>
           <li>The edge also runs a statics check on every placement: if the centre of mass above any floor leaves its support, that part of the tower is released to the physics engine and falls.</li>
-          <li><b>Lag compensation</b>: your release is stamped with the edge tick you were looking at, and the edge applies it at that moment (up to 350 ms back). Turn it off and add network distance to feel what a far-away server does to a timing game.</li>
+          <li><b>Lag compensation</b>: your release is stamped with the edge tick you were looking at, and the edge applies it at that moment (up to 500 ms back). Turn it off and add network distance to feel what a far-away server does to a timing game.</li>
           <li>The score is computed by the edge's own simulation, so there is no client score to fake.</li>
         </ul>
         <button class="primary" id="help-close">Got it</button>

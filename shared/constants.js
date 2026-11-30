@@ -29,7 +29,7 @@ export const RESTITUTION = 0.02;
 
 // Crane: the block hangs from a rope below a trolley that stays centred above the tower.
 export const CRANE = {
-  clearance: 1.0, // gap between the hanging block's bottom and the tower top at rest
+  clearance: 1.6, // gap between the hanging block's bottom and the tower top at rest (fall >= 0.57 s)
   ropeStart: 2.6, // m, rope length on floor 1 (pendulum period ~3.2 s)
   ropeMin: 1.15, // m, shortest rope (period ~2.2 s): shorter rope = faster swing
   ropeShortenPerFloor: 0.06,
@@ -48,7 +48,7 @@ export const WIND = {
 
 // Lag compensation: a release may be applied up to this far in the past (must stay below the
 // shortest fall time so the block is still in free fall when the edge applies it).
-export const MAX_REWIND_TICKS = 21; // 0.35 s
+export const MAX_REWIND_TICKS = 30; // 0.5 s
 
 // Placement quality
 export const PERFECT_OFFSET = 0.06; // m from the centre of the floor below
